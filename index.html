@@ -293,6 +293,12 @@
     flex-shrink: 0;
     box-shadow: 0 3px 8px var(--shadow);
     transform: rotate(-4deg);
+    cursor: zoom-in;
+    transition: transform 0.15s ease;
+  }
+
+  .card .extra-photo:hover{
+    transform: rotate(-4deg) scale(1.15);
   }
 
   .card .review-snippet{
@@ -504,6 +510,30 @@
 
   .btn-delete:hover{ background: #FCE9E9; }
 
+  /* Lightbox */
+  .lightbox{
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(74, 58, 92, 0.78);
+    backdrop-filter: blur(2px);
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 100;
+    cursor: zoom-out;
+  }
+
+  .lightbox.open{ display: flex; }
+
+  .lightbox img{
+    max-width: 90vw;
+    max-height: 88vh;
+    border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.4);
+    animation: pop 0.2s ease;
+  }
+
   footer{
     text-align: center;
     color: var(--ink-soft);
@@ -611,6 +641,11 @@
   </div>
 </div>
 
+<!-- Lightbox para ver a foto extra ampliada -->
+<div class="lightbox" id="lightbox">
+  <img id="lightboxImg" src="" alt="Foto ampliada">
+</div>
+
 <script>
   /* =====================================================================
      CONFIGURAÇÃO DO FIREBASE
@@ -658,6 +693,20 @@
   const setupBanner = document.getElementById('setupBanner');
   const openAddBtn = document.getElementById('openAddBtn');
   const saveBtn = document.getElementById('saveBtn');
+  const lightbox = document.getElementById('lightbox');
+  const lightboxImg = document.getElementById('lightboxImg');
+
+  function openLightbox(src){
+    lightboxImg.src = src;
+    lightbox.classList.add('open');
+  }
+
+  function closeLightbox(){
+    lightbox.classList.remove('open');
+    lightboxImg.src = '';
+  }
+
+  lightbox.addEventListener('click', closeLightbox);
 
   function setSyncStatus(state, msg){
     syncDot.className = 'sync-dot' + (state ? ' ' + state : '');
@@ -730,6 +779,13 @@
           </div>
         ` : ''}
       `;
+      const extraImg = card.querySelector('.extra-photo');
+      if(extraImg){
+        extraImg.addEventListener('click', e => {
+          e.stopPropagation();
+          openLightbox(book.extraPhoto);
+        });
+      }
       card.addEventListener('click', () => openEdit(book.id));
       grid.appendChild(card);
     });
