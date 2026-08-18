@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meu Diário de Leitura</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📖</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,600;0,700;1,500&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- Firebase (banco de dados na nuvem, gratuito) -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+<style>
+  :root{
+    --pink: #F9D6E6;
+    --pink-deep: #F0A9CC;
+    --purple: #E1D3F6;
+    --purple-deep: #B48EE0;
+    --yellow: #FFF2B8;
+    --yellow-deep: #FFD84D;
+    --cream: #FFFAF3;
+    --paper: #FFFFFC;
+    --ink: #4A3A5C;
+    --ink-soft: #8A7A9C;
+    --shadow: rgba(150, 110, 150, 0.18);
+  }
+
+  *{ box-sizing: border-box; }
+
+  body{
+    margin: 0;
+    background:
+      radial-gradient(circle at 8% 12%, var(--yellow) 0%, transparent 40%),
+      radial-gradient(circle at 92% 8%, var(--pink) 0%, transparent 45%),
+      radial-gradient(circle at 85% 90%, var(--purple) 0%, transparent 40%),
+      var(--cream);
+    min-height: 100vh;
+    font-family: 'Quicksand', sans-serif;
+    color: var(--ink);
+    padding: 0 0 80px;
+  }
+
+  header{
+    text-align: center;
+    padding: 56px 24px 28px;
+    position: relative;
+  }
+
+  header .kicker{
+    font-family: 'Quicksand', sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    font-size: 12px;
+    color: var(--purple-deep);
+    display: inline-block;
+    background: var(--paper);
+    padding: 6px 16px;
+    border-radius: 999px;
+    box-shadow: 0 4px 12px var(--shadow);
+    transform: rotate(-2deg);
+  }
+
+  h1{
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: clamp(32px, 6vw, 54px);
+    margin: 18px 0 6px;
+    color: var(--ink);
+  }
+
+  h1 span{
+    font-style: italic;
+    color: var(--pink-deep);
+  }
+
+  header p.subtitle{
+    color: var(--ink-soft);
+    font-size: 16px;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  .sync-badge{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--ink-soft);
+    background: var(--paper);
+    padding: 6px 14px;
+    border-radius: 999px;
+    box-shadow: 0 4px 10px var(--shadow);
+  }
+
+  .sync-dot{
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #BEBEBE;
+  }
+  .sync-dot.ok{ background: #7FCB9C; }
+  .sync-dot.err{ background: #E38B8B; }
+
+  .stats{
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 22px;
+    flex-wrap: wrap;
+  }
+
+  .stat-pill{
+    background: var(--paper);
+    border-radius: 16px;
+    padding: 10px 20px;
+    box-shadow: 0 6px 16px var(--shadow);
+    text-align: center;
+    min-width: 110px;
+  }
+
+  .stat-pill b{
+    display: block;
+    font-family: 'Fraunces', serif;
+    font-size: 22px;
+    color: var(--purple-deep);
+  }
+
+  .stat-pill span{
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-soft);
+  }
+
+  .toolbar{
+    max-width: 1040px;
+    margin: 36px auto 8px;
+    padding: 0 24px;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .search-wrap{
+    position: relative;
+    flex: 1;
+    min-width: 220px;
+  }
+
+  .search-wrap input{
+    width: 100%;
+    padding: 12px 18px 12px 40px;
+    border-radius: 14px;
+    border: 2px solid var(--purple);
+    background: var(--paper);
+    font-family: 'Quicksand', sans-serif;
+    font-size: 15px;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .search-wrap input:focus{ border-color: var(--purple-deep); }
+
+  .search-wrap::before{
+    content: '🔍';
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    opacity: 0.6;
+  }
+
+  .btn-add{
+    background: linear-gradient(135deg, var(--pink-deep), var(--purple-deep));
+    color: white;
+    border: none;
+    padding: 13px 26px;
+    border-radius: 14px;
+    font-family: 'Quicksand', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    box-shadow: 0 8px 20px var(--shadow);
+    transition: transform 0.15s, box-shadow 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn-add:hover{ transform: translateY(-2px); box-shadow: 0 10px 24px var(--shadow); }
+  .btn-add:active{ transform: translateY(0); }
+  .btn-add:disabled{ opacity: 0.5; cursor: not-allowed; }
+
+  main{
+    max-width: 1040px;
+    margin: 24px auto;
+    padding: 0 24px;
+  }
+
+  .grid{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 30px;
+    margin-top: 20px;
+  }
+
+  .card{
+    background: var(--paper);
+    border-radius: 4px 4px 10px 10px;
+    padding: 16px 16px 20px;
+    box-shadow: 0 10px 24px var(--shadow);
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .card:nth-child(3n+1){ transform: rotate(-1.4deg); }
+  .card:nth-child(3n+2){ transform: rotate(1.1deg); }
+  .card:nth-child(3n){ transform: rotate(-0.6deg); }
+
+  .card:hover{
+    transform: scale(1.035) rotate(0deg) translateY(-4px);
+    box-shadow: 0 18px 30px var(--shadow);
+    z-index: 2;
+  }
+
+  .tape{
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    transform: translateX(-50%) rotate(-3deg);
+    width: 70px;
+    height: 26px;
+    opacity: 0.85;
+    border-radius: 2px;
+  }
+
+  .card:nth-child(4n) .tape{ background: var(--pink-deep); transform: translateX(-50%) rotate(3deg); }
+  .card:nth-child(4n+1) .tape{ background: var(--purple-deep); }
+  .card:nth-child(4n+2) .tape{ background: var(--yellow-deep); transform: translateX(-50%) rotate(-4deg); }
+  .card:nth-child(4n+3) .tape{ background: var(--pink-deep); }
+
+  .cover{
+    width: 100%;
+    aspect-ratio: 3/4;
+    border-radius: 2px;
+    background: linear-gradient(135deg, var(--pink), var(--purple));
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+  }
+
+  .cover img{ width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cover .placeholder{ font-size: 40px; opacity: 0.55; }
+
+  .card h3{
+    font-family: 'Fraunces', serif;
+    font-size: 18px;
+    margin: 0 0 6px;
+    line-height: 1.25;
+    color: var(--ink);
+  }
+
+  .stars{ font-size: 15px; letter-spacing: 2px; margin-bottom: 6px; }
+  .stars .on{ color: var(--yellow-deep); }
+  .stars .off{ color: #E9E1F2; }
+
+  .card .dates{
+    font-size: 12px;
+    color: var(--ink-soft);
+    margin-bottom: 8px;
+  }
+
+  .card .review-row{
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .card .extra-photo{
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    object-fit: cover;
+    flex-shrink: 0;
+    box-shadow: 0 3px 8px var(--shadow);
+    transform: rotate(-4deg);
+  }
+
+  .card .review-snippet{
+    font-size: 13px;
+    color: var(--ink-soft);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .empty-state{
+    text-align: center;
+    padding: 70px 20px;
+    color: var(--ink-soft);
+  }
+
+  .empty-state .emoji{ font-size: 46px; margin-bottom: 12px; }
+  .empty-state p{ font-size: 15px; max-width: 320px; margin: 4px auto; }
+
+  /* Banner de configuração */
+  .setup-banner{
+    max-width: 700px;
+    margin: 20px auto 0;
+    padding: 20px 24px;
+    background: #FFF6E0;
+    border: 2px dashed var(--yellow-deep);
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--ink);
+    display: none;
+  }
+  .setup-banner.show{ display: block; }
+  .setup-banner code{
+    background: #FFFDF5;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 12.5px;
+  }
+  .setup-banner strong{ color: var(--purple-deep); }
+
+  /* Modal */
+  .overlay{
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(74, 58, 92, 0.35);
+    backdrop-filter: blur(3px);
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 50;
+  }
+
+  .overlay.open{ display: flex; }
+
+  .modal{
+    background: var(--paper);
+    border-radius: 22px;
+    width: 100%;
+    max-width: 520px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 30px 30px 26px;
+    box-shadow: 0 30px 60px rgba(74,58,92,0.3);
+    animation: pop 0.22s ease;
+  }
+
+  @keyframes pop{
+    from{ opacity: 0; transform: scale(0.94) translateY(10px); }
+    to{ opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .modal h2{
+    font-family: 'Fraunces', serif;
+    margin: 0 0 20px;
+    font-size: 24px;
+    color: var(--ink);
+  }
+
+  label{
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--purple-deep);
+    margin-bottom: 6px;
+    margin-top: 16px;
+  }
+
+  input[type=text], textarea{
+    width: 100%;
+    border: 2px solid var(--purple);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 14px;
+    color: var(--ink);
+    outline: none;
+    background: #FFFDFA;
+    resize: vertical;
+    transition: border-color 0.2s;
+  }
+
+  input[type=text]:focus, textarea:focus{ border-color: var(--purple-deep); }
+
+  .date-row{ display: flex; gap: 12px; }
+  .date-row > div{ flex: 1; }
+  input[type=date]{
+    width: 100%;
+    border: 2px solid var(--purple);
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 14px;
+    color: var(--ink);
+    outline: none;
+    background: #FFFDFA;
+  }
+
+  .star-picker{ font-size: 30px; letter-spacing: 6px; margin-top: 2px; }
+  .star-picker span{ cursor: pointer; color: #E9E1F2; transition: color 0.15s; }
+  .star-picker span.active{ color: var(--yellow-deep); }
+
+  .photo-upload{
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    margin-top: 4px;
+  }
+
+  .photo-preview{
+    width: 76px;
+    height: 100px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--pink), var(--purple));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    font-size: 22px;
+  }
+
+  .photo-preview img{ width: 100%; height: 100%; object-fit: cover; }
+
+  .file-btn{
+    background: var(--purple);
+    color: var(--ink);
+    border: none;
+    padding: 9px 16px;
+    border-radius: 10px;
+    font-family: 'Quicksand', sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .file-btn:hover{ background: var(--purple-deep); color: white; }
+  .file-btn.remove-btn{ background: transparent; color: #D96666; margin-top: 6px; padding: 6px 10px; font-size: 12px; }
+  .file-btn.remove-btn:hover{ background: #FCE9E9; color: #D96666; }
+
+  .modal-actions{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 26px;
+    gap: 10px;
+  }
+
+  .btn-save{
+    background: linear-gradient(135deg, var(--pink-deep), var(--purple-deep));
+    color: white;
+    border: none;
+    padding: 12px 28px;
+    border-radius: 12px;
+    font-family: 'Quicksand', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .btn-save:disabled{ opacity: 0.6; cursor: not-allowed; }
+
+  .btn-cancel{
+    background: transparent;
+    border: none;
+    color: var(--ink-soft);
+    font-family: 'Quicksand', sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    padding: 12px 10px;
+  }
+
+  .btn-delete{
+    background: transparent;
+    border: 2px solid #F0A9A9;
+    color: #D96666;
+    padding: 10px 18px;
+    border-radius: 12px;
+    font-family: 'Quicksand', sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .btn-delete:hover{ background: #FCE9E9; }
+
+  footer{
+    text-align: center;
+    color: var(--ink-soft);
+    font-size: 12px;
+    margin-top: 60px;
+  }
+
+  @media (max-width: 480px){
+    .modal{ padding: 24px 20px; }
+    .date-row{ flex-direction: column; gap: 6px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="kicker">Diário pessoal</span>
+  <h1>Meu <span>Diário</span> de Leitura</h1>
+  <p class="subtitle">Um cantinho para guardar as capas, as notas e as estrelas de cada livro que passa pela sua estante.</p>
+  <div class="sync-badge"><span class="sync-dot" id="syncDot"></span><span id="syncText">conectando...</span></div>
+  <div class="stats">
+    <div class="stat-pill"><b id="stat-total">0</b><span>livros lidos</span></div>
+    <div class="stat-pill"><b id="stat-avg">–</b><span>nota média</span></div>
+    <div class="stat-pill"><b id="stat-year">0</b><span>em <span id="stat-year-label"></span></span></div>
+  </div>
+  <div class="setup-banner" id="setupBanner">
+    <strong>⚙️ Falta um passo para tudo funcionar:</strong> este site guarda os livros num banco de dados na nuvem (Firebase), gratuito, para que a informação apareça igual em qualquer aparelho. Abra o arquivo <code>index.html</code> e, perto do final, cole as chaves do seu projeto Firebase no trecho <code>firebaseConfig</code>. Peça as instruções passo a passo de novo se precisar.
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="search-wrap">
+    <input type="text" id="searchInput" placeholder="Buscar por título...">
+  </div>
+  <button class="btn-add" id="openAddBtn">+ Adicionar livro</button>
+</div>
+
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="empty-state" id="emptyState" style="display:none;">
+    <div class="emoji">📚</div>
+    <p><strong>Sua estante está vazia por enquanto.</strong></p>
+    <p>Clique em "Adicionar livro" para guardar o primeiro registro da sua jornada de leitura.</p>
+  </div>
+</main>
+
+<footer>feito com carinho para quem ama uma boa leitura 🌸</footer>
+
+<!-- Modal -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modalTitle">Adicionar livro</h2>
+    <form id="bookForm">
+      <label>Capa do livro</label>
+      <div class="photo-upload">
+        <div class="photo-preview" id="photoPreview">📖</div>
+        <div>
+          <input type="file" id="photoInput" accept="image/*" style="display:none;">
+          <button type="button" class="file-btn" id="photoBtn">Escolher foto</button>
+        </div>
+      </div>
+
+      <label for="titleInput">Nome do livro</label>
+      <input type="text" id="titleInput" placeholder="Ex: Orgulho e Preconceito" required>
+
+      <div class="date-row">
+        <div>
+          <label for="dateFrom">Comecei em</label>
+          <input type="date" id="dateFrom">
+        </div>
+        <div>
+          <label for="dateTo">Terminei em</label>
+          <input type="date" id="dateTo">
+        </div>
+      </div>
+
+      <label>Avaliação</label>
+      <div class="star-picker" id="starPicker">
+        <span data-v="1">★</span><span data-v="2">★</span><span data-v="3">★</span><span data-v="4">★</span><span data-v="5">★</span>
+      </div>
+
+      <label>Foto extra <span style="text-transform:none; font-weight:500; color:var(--ink-soft);">(edit, foto do momento da leitura, etc.)</span></label>
+      <div class="photo-upload">
+        <div class="photo-preview" id="photoPreview2">🖼️</div>
+        <div>
+          <input type="file" id="photoInput2" accept="image/*" style="display:none;">
+          <button type="button" class="file-btn" id="photoBtn2">Escolher foto</button>
+          <button type="button" class="file-btn remove-btn" id="removePhoto2Btn" style="display:none;">Remover</button>
+        </div>
+      </div>
+
+      <label for="reviewInput">O que você achou?</label>
+      <textarea id="reviewInput" rows="4" placeholder="Escreva suas impressões, trechos favoritos, para quem recomendaria..."></textarea>
+
+      <div class="modal-actions">
+        <div>
+          <button type="button" class="btn-delete" id="deleteBtn" style="display:none;">Excluir</button>
+        </div>
+        <div>
+          <button type="button" class="btn-cancel" id="cancelBtn">Cancelar</button>
+          <button type="submit" class="btn-save" id="saveBtn">Salvar livro</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  /* =====================================================================
+     CONFIGURAÇÃO DO FIREBASE
+     Troque os valores abaixo pelas chaves do SEU projeto Firebase.
+     Veja o passo a passo que a Claude te enviou para gerar essas chaves.
+     ===================================================================== */
+  const firebaseConfig = {
+    apiKey: "COLE_AQUI",
+    authDomain: "COLE_AQUI",
+    projectId: "COLE_AQUI",
+    storageBucket: "COLE_AQUI",
+    messagingSenderId: "COLE_AQUI",
+    appId: "COLE_AQUI"
+  };
+  /* ===================================================================== */
+
+  const isConfigured = firebaseConfig.apiKey !== "COLE_AQUI" && firebaseConfig.apiKey.length > 0;
+
+  let db = null;
+  let books = [];
+  let editingId = null;
+  let currentRating = 0;
+  let currentPhoto = '';
+  let currentPhoto2 = '';
+
+  const grid = document.getElementById('grid');
+  const emptyState = document.getElementById('emptyState');
+  const overlay = document.getElementById('overlay');
+  const modalTitle = document.getElementById('modalTitle');
+  const bookForm = document.getElementById('bookForm');
+  const titleInput = document.getElementById('titleInput');
+  const dateFrom = document.getElementById('dateFrom');
+  const dateTo = document.getElementById('dateTo');
+  const reviewInput = document.getElementById('reviewInput');
+  const photoInput = document.getElementById('photoInput');
+  const photoPreview = document.getElementById('photoPreview');
+  const photoInput2 = document.getElementById('photoInput2');
+  const photoPreview2 = document.getElementById('photoPreview2');
+  const removePhoto2Btn = document.getElementById('removePhoto2Btn');
+  const starPicker = document.getElementById('starPicker');
+  const deleteBtn = document.getElementById('deleteBtn');
+  const searchInput = document.getElementById('searchInput');
+  const syncDot = document.getElementById('syncDot');
+  const syncText = document.getElementById('syncText');
+  const setupBanner = document.getElementById('setupBanner');
+  const openAddBtn = document.getElementById('openAddBtn');
+  const saveBtn = document.getElementById('saveBtn');
+
+  function setSyncStatus(state, msg){
+    syncDot.className = 'sync-dot' + (state ? ' ' + state : '');
+    syncText.textContent = msg;
+  }
+
+  if(!isConfigured){
+    setSyncStatus('err', 'Firebase não configurado');
+    setupBanner.classList.add('show');
+    openAddBtn.disabled = true;
+  } else {
+    try{
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.firestore();
+      setSyncStatus('', 'conectando...');
+      db.collection('books').onSnapshot(
+        snapshot => {
+          books = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+          setSyncStatus('ok', 'sincronizado na nuvem');
+          render();
+        },
+        err => {
+          console.error(err);
+          setSyncStatus('err', 'erro de conexão — veja o console');
+        }
+      );
+    } catch(err){
+      console.error(err);
+      setSyncStatus('err', 'erro ao iniciar o Firebase');
+      setupBanner.classList.add('show');
+    }
+  }
+
+  function starsHTML(rating){
+    let html = '';
+    for(let i=1;i<=5;i++){
+      html += `<span class="${i<=rating ? 'on':'off'}">★</span>`;
+    }
+    return html;
+  }
+
+  function formatDate(d){
+    if(!d) return '?';
+    const [y,m,day] = d.split('-');
+    return `${day}/${m}/${y}`;
+  }
+
+  function render(){
+    const query = searchInput.value.trim().toLowerCase();
+    const filtered = books
+      .filter(b => b.title.toLowerCase().includes(query))
+      .sort((a,b) => (b.dateTo || b.dateFrom || '').localeCompare(a.dateTo || a.dateFrom || ''));
+
+    grid.innerHTML = '';
+    emptyState.style.display = (books.length === 0) ? 'block' : 'none';
+
+    filtered.forEach(book => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="tape"></div>
+        <div class="cover">${book.photo ? `<img src="${book.photo}" alt="Capa">` : `<span class="placeholder">📖</span>`}</div>
+        <h3>${escapeHTML(book.title)}</h3>
+        <div class="stars">${starsHTML(book.rating)}</div>
+        <div class="dates">${formatDate(book.dateFrom)} → ${formatDate(book.dateTo)}</div>
+        ${(book.review || book.extraPhoto) ? `
+          <div class="review-row">
+            ${book.extraPhoto ? `<img class="extra-photo" src="${book.extraPhoto}" alt="Foto extra">` : ''}
+            ${book.review ? `<div class="review-snippet">${escapeHTML(book.review)}</div>` : ''}
+          </div>
+        ` : ''}
+      `;
+      card.addEventListener('click', () => openEdit(book.id));
+      grid.appendChild(card);
+    });
+
+    updateStats();
+  }
+
+  function escapeHTML(str){
+    const div = document.createElement('div');
+    div.textContent = str || '';
+    return div.innerHTML;
+  }
+
+  function updateStats(){
+    document.getElementById('stat-total').textContent = books.length;
+    const rated = books.filter(b => b.rating > 0);
+    const avg = rated.length ? (rated.reduce((s,b)=>s+b.rating,0) / rated.length).toFixed(1) : '–';
+    document.getElementById('stat-avg').textContent = avg;
+    const year = new Date().getFullYear();
+    document.getElementById('stat-year-label').textContent = year;
+    const thisYear = books.filter(b => (b.dateTo || '').startsWith(String(year)) || (b.dateFrom || '').startsWith(String(year)));
+    document.getElementById('stat-year').textContent = thisYear.length;
+  }
+
+  function openAdd(){
+    if(!isConfigured) return;
+    editingId = null;
+    modalTitle.textContent = 'Adicionar livro';
+    bookForm.reset();
+    currentRating = 0;
+    currentPhoto = '';
+    currentPhoto2 = '';
+    photoPreview.innerHTML = '📖';
+    photoPreview2.innerHTML = '🖼️';
+    removePhoto2Btn.style.display = 'none';
+    updateStarUI();
+    deleteBtn.style.display = 'none';
+    overlay.classList.add('open');
+  }
+
+  function openEdit(id){
+    const book = books.find(b => b.id === id);
+    if(!book) return;
+    editingId = id;
+    modalTitle.textContent = 'Editar livro';
+    titleInput.value = book.title;
+    dateFrom.value = book.dateFrom || '';
+    dateTo.value = book.dateTo || '';
+    reviewInput.value = book.review || '';
+    currentRating = book.rating || 0;
+    currentPhoto = book.photo || '';
+    currentPhoto2 = book.extraPhoto || '';
+    photoPreview.innerHTML = currentPhoto ? `<img src="${currentPhoto}">` : '📖';
+    photoPreview2.innerHTML = currentPhoto2 ? `<img src="${currentPhoto2}">` : '🖼️';
+    removePhoto2Btn.style.display = currentPhoto2 ? 'inline-block' : 'none';
+    updateStarUI();
+    deleteBtn.style.display = 'inline-block';
+    overlay.classList.add('open');
+  }
+
+  function closeModal(){
+    overlay.classList.remove('open');
+  }
+
+  function updateStarUI(){
+    [...starPicker.children].forEach(s => {
+      s.classList.toggle('active', Number(s.dataset.v) <= currentRating);
+    });
+  }
+
+  starPicker.addEventListener('click', e => {
+    if(e.target.dataset.v){
+      currentRating = Number(e.target.dataset.v);
+      updateStarUI();
+    }
+  });
+
+  document.getElementById('photoBtn').addEventListener('click', () => photoInput.click());
+
+  photoInput.addEventListener('change', () => {
+    const file = photoInput.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxW = 420;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        currentPhoto = canvas.toDataURL('image/jpeg', 0.78);
+        photoPreview.innerHTML = `<img src="${currentPhoto}">`;
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('photoBtn2').addEventListener('click', () => photoInput2.click());
+
+  photoInput2.addEventListener('change', () => {
+    const file = photoInput2.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxW = 420;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        currentPhoto2 = canvas.toDataURL('image/jpeg', 0.78);
+        photoPreview2.innerHTML = `<img src="${currentPhoto2}">`;
+        removePhoto2Btn.style.display = 'inline-block';
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  removePhoto2Btn.addEventListener('click', () => {
+    currentPhoto2 = '';
+    photoPreview2.innerHTML = '🖼️';
+    removePhoto2Btn.style.display = 'none';
+  });
+
+  bookForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    if(!db) return;
+    const data = {
+      title: titleInput.value.trim(),
+      dateFrom: dateFrom.value,
+      dateTo: dateTo.value,
+      rating: currentRating,
+      photo: currentPhoto,
+      extraPhoto: currentPhoto2,
+      review: reviewInput.value.trim()
+    };
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Salvando...';
+    try{
+      if(editingId){
+        await db.collection('books').doc(editingId).set(data);
+      } else {
+        await db.collection('books').add(data);
+      }
+      closeModal();
+    } catch(err){
+      console.error(err);
+      alert('Não foi possível salvar. Veja o console para detalhes (a foto pode estar grande demais).');
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Salvar livro';
+    }
+  });
+
+  deleteBtn.addEventListener('click', async () => {
+    if(!confirm('Tem certeza que deseja excluir este livro?')) return;
+    try{
+      await db.collection('books').doc(editingId).delete();
+      closeModal();
+    } catch(err){
+      console.error(err);
+      alert('Não foi possível excluir. Veja o console para detalhes.');
+    }
+  });
+
+  openAddBtn.addEventListener('click', openAdd);
+  document.getElementById('cancelBtn').addEventListener('click', closeModal);
+  overlay.addEventListener('click', e => { if(e.target === overlay) closeModal(); });
+  searchInput.addEventListener('input', render);
+
+  render();
+</script>
+
+</body>
+</html>
